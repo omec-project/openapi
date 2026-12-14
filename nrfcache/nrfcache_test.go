@@ -838,7 +838,7 @@ func TestCacheConcurrency(t *testing.T) {
 		resultChan := make(chan *models.SearchResult, numGoroutines)
 
 		// Launch concurrent requests
-		for i := 0; i < numGoroutines; i++ {
+		for i := range numGoroutines {
 			go func(id int) {
 				defer wg.Done()
 
