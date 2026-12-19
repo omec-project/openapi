@@ -16,6 +16,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"mime"
 	"mime/multipart"
 	"net/http"
 	"net/url"
@@ -36,6 +37,29 @@ var (
 	QueryDescape    = strings.NewReplacer("%5B", "[", "%5D", "]")
 )
 
+// Media types the SBI APIs exchange, in the lower case MediaType returns.
+const (
+	MediaTypeJSON             = "application/json"
+	MediaTypeMultipartRelated = "multipart/related"
+)
+
+// MediaType returns the media type of a Content-Type header in lower case, without its
+// parameters. Media types are case-insensitive (RFC 9110 section 8.3.1), so callers can compare
+// the result with lower-case constants.
+func MediaType(contentType string) (string, error) {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	return mediaType, err
+}
+
+// hasMediaTypePrefix reports whether the media type of a Content-Type header starts with
+// prefix, which must be in lower case. The media type is compared in any case (RFC 9110
+// section 8.3.1). The header is not otherwise parsed, so a header with malformed parameters
+// still reaches the decoder that reports the error.
+func hasMediaTypePrefix(contentType, prefix string) bool {
+	mediaType, _, _ := strings.Cut(contentType, ";")
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(mediaType)), prefix)
+}
+
 func Strlen(s string) int {
 	return utf8.RuneCountInString(s)
 }
@@ -45,8 +69,8 @@ func SelectHeaderContentType(contentTypes []string) string {
 	if len(contentTypes) == 0 {
 		return ""
 	}
-	if contains(contentTypes, "application/json") {
-		return "application/json"
+	if contains(contentTypes, MediaTypeJSON) {
+		return MediaTypeJSON
 	}
 	return contentTypes[0] // use the first content type specified in 'consumes'
 }
@@ -57,8 +81,8 @@ func SelectHeaderAccept(accepts []string) string {
 		return ""
 	}
 
-	if contains(accepts, "application/json") {
-		return "application/json"
+	if contains(accepts, MediaTypeJSON) {
+		return MediaTypeJSON
 	}
 
 	return strings.Join(accepts, ",")
@@ -233,7 +257,7 @@ func Decode(v any, b []byte, contentType string) (err error) {
 			return err
 		}
 	}
-	if strings.HasPrefix(contentType, "multipart/") {
+	if hasMediaTypePrefix(contentType, "multipart/") {
 		return bindMultipartBytes(b, v, contentType)
 	}
 	if XmlCheck.MatchString(contentType) {

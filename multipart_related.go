@@ -38,7 +38,7 @@ import (
 type MultipartRelatedBinding struct{}
 
 func (MultipartRelatedBinding) Name() string {
-	return "multipart/related"
+	return MediaTypeMultipartRelated
 }
 
 func (MultipartRelatedBinding) Bind(req *http.Request, obj any) error {
@@ -46,7 +46,7 @@ func (MultipartRelatedBinding) Bind(req *http.Request, obj any) error {
 	if contentType == "" {
 		return ReportError("missing Content-Type header")
 	}
-	if strings.HasPrefix(contentType, "multipart/") {
+	if hasMediaTypePrefix(contentType, "multipart/") {
 		return bindMultipartBody(req, obj, contentType)
 	}
 	body, err := io.ReadAll(req.Body)
@@ -347,9 +347,9 @@ func decodeMultipartField(fieldValue reflect.Value, contentType string, partByte
 	}
 
 	decodeType := contentType
-	if decodeType == "" || strings.HasPrefix(decodeType, "text/plain") {
+	if decodeType == "" || hasMediaTypePrefix(decodeType, "text/plain") {
 		if json.Valid(partBytes) {
-			decodeType = "application/json"
+			decodeType = MediaTypeJSON
 		}
 	}
 
